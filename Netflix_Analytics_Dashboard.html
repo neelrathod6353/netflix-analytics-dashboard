@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Netflix · Content Analytics Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Bebas+Neue&display=swap');
+
+:root {
+  --bg: #141414;
+  --surface: #1f1f1f;
+  --surface2: #2a2a2a;
+  --border: #2e2e2e;
+  --red: #e50914;
+  --red2: #ff3a44;
+  --gold: #f5c518;
+  --text: #e5e5e5;
+  --muted: #808080;
+  --blue: #54b3d6;
+  --green: #46d369;
+  --purple: #9b59b6;
+  --orange: #f39c12;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'Inter', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  font-size: 13px;
+}
+
+/* ─── Header ─── */
+header {
+  background: linear-gradient(180deg, #000 0%, rgba(0,0,0,0.95) 100%);
+  padding: 16px 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #2a0000;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.netflix-logo {
+  font-family: 'Bebas Neue', cursive;
+  font-size: 32px;
+  color: var(--red);
+  letter-spacing: 2px;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.badge {
+  background: rgba(229,9,20,0.15);
+  border: 1px solid rgba(229,9,20,0.4);
+  border-radius: 4px;
+  padding: 4px 12px;
+  font-size: 11px;
+  color: var(--red2);
+  font-weight: 600;
+}
+
+.badge.neutral {
+  background: rgba(255,255,255,0.06);
+  border-color: var(--border);
+  color: var(--muted);
+}
+
+/* ─── Nav ─── */
+nav {
+  background: #0a0a0a;
+  border-bottom: 1px solid var(--border);
+  padding: 0 36px;
+  display: flex;
+  gap: 0;
+  overflow-x: auto;
+}
+
+nav button {
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 14px 18px;
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+nav button:hover { color: var(--text); }
+nav button.active { color: var(--red); border-bottom-color: var(--red); }
+
+/* ─── Main ─── */
+main { padding: 24px 36px; max-width: 1600px; margin: 0 auto; }
+
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+/* ─── KPI Strip ─── */
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+@media(max-width:1100px) { .kpi-strip { grid-template-columns: repeat(3,1fr); } }
+@media(max-width:700px)  { .kpi-strip { grid-template-columns: repeat(2,1fr); } }
+
+.kpi {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 16px;
+  position: relative;
+  overflow: hidden;
+}
+
+.kpi::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 2px;
+}
+
+.kpi.r::after { background: var(--red); }
+.kpi.g::after { background: var(--green); }
+.kpi.b::after { background: var(--blue); }
+.kpi.gd::after { background: var(--gold); }
+.kpi.p::after { background: var(--purple); }
+.kpi.o::after { background: var(--orange); }
+
+.kpi-label {
+  font-size: 10px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.kpi-value {
+  font-family: 'Bebas Neue', cursive;
+  font-size: 28px;
+  color: var(--text);
+  line-height: 1;
+  letter-spacing: 1px;
+}
+
+.kpi-sub { font-size: 10px; color: var(--muted); margin-top: 4px; }
+
+/* ─── Grid ─── */
+.grid-2   { display: grid; grid-template-columns: 1fr 1fr;   gap: 14px; margin-bottom: 14px; }
+.grid-3   { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+.grid-12  { display: grid; grid-template-columns: 1fr 2fr;   gap: 14px; margin-bottom: 14px; }
+.grid-21  { display: grid; grid-template-columns: 2fr 1fr;   gap: 14px; margin-bottom: 14px; }
+.full { margin-bottom: 14px; }
+
+@media(max-width:900px) {
+  .grid-2,.grid-3,.grid-12,.grid-21 { grid-template-columns: 1fr; }
+}
+
+/* ─── Card ─── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 18px;
+}
+
+.card-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card-title .dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--red);
+  display: block;
+}
+
+.chart-wrap { position: relative; width: 100%; }
+
+/* ─── Donut ─── */
+.donut-layout { display: flex; align-items: center; gap: 20px; }
+.donut-canvas { flex: 0 0 150px; height: 150px; }
+.donut-legend { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+.legend-row { display: flex; align-items: center; gap: 8px; }
+.legend-swatch { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+.legend-name { color: var(--muted); flex: 1; font-size: 12px; }
+.legend-val { color: var(--text); font-weight: 600; font-size: 12px; }
+
+/* ─── Bar rows ─── */
+.hbar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.hbar-label { min-width: 100px; font-size: 11px; color: var(--muted); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hbar-track { flex: 1; height: 18px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
+.hbar-fill { height: 100%; border-radius: 3px; display: flex; align-items: center; padding: 0 6px; justify-content: flex-end; transition: width 0.6s ease; }
+.hbar-pct { font-size: 9px; font-weight: 700; color: rgba(255,255,255,0.75); }
+.hbar-val { min-width: 40px; font-size: 11px; color: var(--text); font-weight: 600; text-align: right; }
+
+/* ─── Table ─── */
+.ntable { width: 100%; border-collapse: collapse; }
+.ntable th {
+  font-size: 10px; text-transform: uppercase; letter-spacing: 0.7px;
+  color: var(--muted); font-weight: 700; padding: 8px 10px;
+  text-align: left; border-bottom: 1px solid var(--border);
+}
+.ntable td {
+  padding: 9px 10px; font-size: 12px; color: var(--text);
+  border-bottom: 1px solid rgba(46,46,46,0.5);
+  max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ntable tr:last-child td { border-bottom: none; }
+.ntable tr:hover td { background: var(--surface2); }
+
+.tag {
+  display: inline-block; padding: 2px 7px; border-radius: 3px;
+  font-size: 10px; font-weight: 700; white-space: nowrap;
+}
+.tag-r   { background: rgba(229,9,20,0.2);   color: var(--red2); }
+.tag-g   { background: rgba(70,211,105,0.15); color: var(--green); }
+.tag-b   { background: rgba(84,179,214,0.15); color: var(--blue); }
+.tag-gd  { background: rgba(245,197,24,0.15); color: var(--gold); }
+.tag-p   { background: rgba(155,89,182,0.15); color: var(--purple); }
+.tag-o   { background: rgba(243,156,18,0.15); color: var(--orange); }
+
+.score-bar {
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.score-pip {
+  width: 8px; height: 8px; border-radius: 1px;
+}
+
+/* ─── Scatter ─── */
+#scatterCanvas { cursor: crosshair; }
+
+/* ─── Pie Split ─── */
+.split-ring {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 40px;
+  padding: 10px 0;
+}
+
+.split-item { text-align: center; }
+.split-pct {
+  font-family: 'Bebas Neue', cursive;
+  font-size: 44px;
+  line-height: 1;
+}
+.split-label { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 1px; margin-top: 4px; }
+.split-count { font-size: 10px; color: var(--muted); }
+
+.split-divider { width: 1px; height: 80px; background: var(--border); }
+
+/* ─── Scrollbar ─── */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: #3a3a3a; border-radius: 4px; }
+
+/* ─── Stars rating ─── */
+.star-fill { color: var(--gold); }
+.star-empty { color: #333; }
+
+/* ─── Tooltip ─── */
+.tooltip-box {
+  position: fixed;
+  background: #111;
+  border: 1px solid #333;
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-size: 11px;
+  color: var(--text);
+  pointer-events: none;
+  z-index: 999;
+  display: none;
+  max-width: 220px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="netflix-logo">NETFLIX</div>
+  <div class="header-right">
+    <div class="badge">Content Analytics</div>
+    <div class="badge neutral">5,806 Titles · 1945–2022</div>
+    <div class="badge neutral">107 Countries · 19 Genres</div>
+  </div>
+</header>
+
+<nav>
+  <button class="active" onclick="switchTab('overview',this)">Overview</button>
+  <button onclick="switchTab('trends',this)">Release Trends</button>
+  <button onclick="switchTab('genres',this)">Genres</button>
+  <button onclick="switchTab('ratings',this)">Ratings & Quality</button>
+  <button onclick="switchTab('audience',this)">Audience</button>
+  <button onclick="switchTab('top',this)">Top Content</button>
+</nav>
+
+<main>
+
+<!-- ══════ OVERVIEW ══════ -->
+<div id="tab-overview" class="tab-content active">
+
+  <div class="kpi-strip">
+    <div class="kpi r"><div class="kpi-label">Total Titles</div><div class="kpi-value">5,806</div><div class="kpi-sub">Movies + Shows</div></div>
+    <div class="kpi g"><div class="kpi-label">Movies</div><div class="kpi-value">3,759</div><div class="kpi-sub">64.7% of catalog</div></div>
+    <div class="kpi b"><div class="kpi-label">Shows</div><div class="kpi-value">2,047</div><div class="kpi-sub">35.3% of catalog</div></div>
+    <div class="kpi gd"><div class="kpi-label">Avg IMDb Score</div><div class="kpi-value">6.53</div><div class="kpi-sub">Out of 10.0</div></div>
+    <div class="kpi p"><div class="kpi-label">Avg Movie Length</div><div class="kpi-value">98.8m</div><div class="kpi-sub">Minutes per movie</div></div>
+    <div class="kpi o"><div class="kpi-label">Avg Show Seasons</div><div class="kpi-value">2.2</div><div class="kpi-sub">Seasons per show</div></div>
+  </div>
+
+  <div class="grid-12">
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Movies vs Shows</div>
+      <div class="split-ring">
+        <div class="split-item">
+          <div class="split-pct" style="color:var(--red)">64.7%</div>
+          <div class="split-label">Movies</div>
+          <div class="split-count">3,759 titles</div>
+        </div>
+        <div class="split-divider"></div>
+        <div class="split-item">
+          <div class="split-pct" style="color:var(--blue)">35.3%</div>
+          <div class="split-label">Shows</div>
+          <div class="split-count">2,047 titles</div>
+        </div>
+      </div>
+      <div class="chart-wrap" style="height:120px;margin-top:14px">
+        <canvas id="typeDonut"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Content Added by Year (2010–2022)</div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="overviewYearBar"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Top Production Countries</div>
+      <div id="countryBars"></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Top Genres by Volume</div>
+      <div id="genreBarsOverview"></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>IMDb Score Distribution</div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="scoreDistOverview"></canvas>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════ TRENDS ══════ -->
+<div id="tab-trends" class="tab-content">
+
+  <div class="full card">
+    <div class="card-title"><span class="dot"></span>Annual Releases — Movies vs Shows (2000–2022)</div>
+    <div class="chart-wrap" style="height:260px">
+      <canvas id="yearlyStackedBar"></canvas>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Average IMDb Score by Release Year</div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="scoreTrendLine"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Movie Runtime Distribution</div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="runtimeDonut"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Show Season Distribution</div>
+      <div class="chart-wrap" style="height:180px">
+        <canvas id="seasonDonut"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Year-on-Year Growth Insight</div>
+      <div style="padding:12px 0">
+        <div style="margin-bottom:14px;padding:12px;background:var(--surface2);border-radius:5px;border-left:3px solid var(--red)">
+          <div style="font-size:11px;color:var(--muted);margin-bottom:4px">PEAK RELEASE YEAR</div>
+          <div style="font-size:18px;font-family:'Bebas Neue',cursive;color:var(--text)">2019 — 848 Titles</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:3px">540 movies + 308 shows released</div>
+        </div>
+        <div style="margin-bottom:14px;padding:12px;background:var(--surface2);border-radius:5px;border-left:3px solid var(--green)">
+          <div style="font-size:11px;color:var(--muted);margin-bottom:4px">FASTEST GROWTH PERIOD</div>
+          <div style="font-size:18px;font-family:'Bebas Neue',cursive;color:var(--text)">2015–2019 · +477%</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:3px">From 153 titles in 2015 to 848 in 2019</div>
+        </div>
+        <div style="padding:12px;background:var(--surface2);border-radius:5px;border-left:3px solid var(--gold)">
+          <div style="font-size:11px;color:var(--muted);margin-bottom:4px">SHOWS TREND</div>
+          <div style="font-size:18px;font-family:'Bebas Neue',cursive;color:var(--text)">+2,960% Growth</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:3px">Shows grew from 10 in 2000 to 306+ in 2020–21</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════ GENRES ══════ -->
+<div id="tab-genres" class="tab-content">
+
+  <div class="grid-21">
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Genre Volume — All 19 Categories</div>
+      <div class="chart-wrap" style="height:320px">
+        <canvas id="genreVolumeBar"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Genre Avg IMDb Score</div>
+      <div id="genreScoreBars"></div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Viewer Engagement by Genre (Avg IMDb Votes)</div>
+      <div class="chart-wrap" style="height:240px">
+        <canvas id="genreVotesBar"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Genre Insights</div>
+      <div style="padding:6px 0;display:flex;flex-direction:column;gap:10px">
+        <div style="padding:10px 12px;background:var(--surface2);border-radius:5px;border-left:3px solid var(--red)">
+          <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px">Most Produced Genre</div>
+          <div style="font-size:15px;font-weight:700;color:var(--text)">Drama <span style="color:var(--muted);font-size:12px;font-weight:400">· 2,901 titles</span></div>
+        </div>
+        <div style="padding:10px 12px;background:var(--surface2);border-radius:5px;border-left:3px solid var(--gold)">
+          <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px">Highest Rated Genre</div>
+          <div style="font-size:15px;font-weight:700;color:var(--text)">History <span style="color:var(--muted);font-size:12px;font-weight:400">· avg 7.15 / 10</span></div>
+        </div>
+        <div style="padding:10px 12px;background:var(--surface2);border-radius:5px;border-left:3px solid var(--blue)">
+          <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px">Most Engaging Genre</div>
+          <div style="font-size:15px;font-weight:700;color:var(--text)">Western <span style="color:var(--muted);font-size:12px;font-weight:400">· avg 102,965 votes</span></div>
+        </div>
+        <div style="padding:10px 12px;background:var(--surface2);border-radius:5px;border-left:3px solid var(--green)">
+          <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px">Hidden Gem Genre</div>
+          <div style="font-size:15px;font-weight:700;color:var(--text)">Documentation <span style="color:var(--muted);font-size:12px;font-weight:400">· 7.04 avg, 910 titles</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════ RATINGS & QUALITY ══════ -->
+<div id="tab-ratings" class="tab-content">
+
+  <div class="kpi-strip" style="grid-template-columns:repeat(4,1fr)">
+    <div class="kpi gd"><div class="kpi-label">Avg IMDb Score</div><div class="kpi-value">6.53</div><div class="kpi-sub">5,283 rated titles</div></div>
+    <div class="kpi g"><div class="kpi-label">Score ≥ 7.0</div><div class="kpi-value">34.6%</div><div class="kpi-sub">1,828 quality titles</div></div>
+    <div class="kpi r"><div class="kpi-label">Score < 5.0</div><div class="kpi-value">7.2%</div><div class="kpi-sub">383 low-rated</div></div>
+    <div class="kpi b"><div class="kpi-label">Highest Score</div><div class="kpi-value">9.5</div><div class="kpi-sub">Breaking Bad</div></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>IMDb Score Distribution — Movies vs Shows</div>
+      <div class="chart-wrap" style="height:230px">
+        <canvas id="scoreDistGrouped"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Votes vs Score — Engagement vs Quality</div>
+      <div class="chart-wrap" style="height:230px">
+        <canvas id="scatterChart"></canvas>
+      </div>
+      <div style="margin-top:8px;font-size:10px;color:var(--muted)">Each dot = a sampled title. Size reflects vote count. <span style="color:var(--red)">●</span> Movie &nbsp;<span style="color:var(--blue)">●</span> Show</div>
+    </div>
+  </div>
+
+  <div class="full card">
+    <div class="card-title"><span class="dot"></span>Average IMDb Score by Release Year (2000–2022)</div>
+    <div class="chart-wrap" style="height:210px">
+      <canvas id="scoreTrendFull"></canvas>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════ AUDIENCE ══════ -->
+<div id="tab-audience" class="tab-content">
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Age Certification — Movies</div>
+      <div class="chart-wrap" style="height:220px">
+        <canvas id="ageMovieDonut"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Age Certification — Shows</div>
+      <div class="chart-wrap" style="height:220px">
+        <canvas id="ageShowDonut"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-21">
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Combined Age Certification Breakdown</div>
+      <div class="chart-wrap" style="height:220px">
+        <canvas id="ageCombinedBar"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Audience Strategy Insights</div>
+      <div style="padding:6px 0;display:flex;flex-direction:column;gap:10px">
+        <div style="padding:10px 12px;background:var(--surface2);border-radius:5px;border-left:3px solid var(--red)">
+          <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px">Dominant Rating — Shows</div>
+          <div style="font-size:15px;font-weight:700;color:var(--text)">TV-MA <span style="color:var(--muted);font-size:12px;font-weight:400">· 841 shows (mature)</span></div>
+        </div>
+        <div style="padding:10px 12px;background:var(--surface2);border-radius:5px;border-left:3px solid var(--red)">
+          <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px">Dominant Rating — Movies</div>
+          <div style="font-size:15px;font-weight:700;color:var(--text)">R <span style="color:var(--muted);font-size:12px;font-weight:400">· 575 movies (restricted)</span></div>
+        </div>
+        <div style="padding:10px 12px;background:var(--surface2);border-radius:5px;border-left:3px solid var(--green)">
+          <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px">Family Content (G + TV-Y)</div>
+          <div style="font-size:15px;font-weight:700;color:var(--text)">341 titles <span style="color:var(--muted);font-size:12px;font-weight:400">· Kids / all-ages</span></div>
+        </div>
+        <div style="padding:10px 12px;background:var(--surface2);border-radius:5px;border-left:3px solid var(--gold)">
+          <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px">Teen-Targeted (TV-14 + PG-13)</div>
+          <div style="font-size:15px;font-weight:700;color:var(--text)">910 titles <span style="color:var(--muted);font-size:12px;font-weight:400">· Teens & young adults</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="full card">
+    <div class="card-title"><span class="dot"></span>Top 15 Production Countries</div>
+    <div class="chart-wrap" style="height:220px">
+      <canvas id="countryBar"></canvas>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════ TOP CONTENT ══════ -->
+<div id="tab-top" class="tab-content">
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Top 10 Rated Movies (min 5K votes)</div>
+      <table class="ntable">
+        <thead><tr><th>#</th><th>Title</th><th>Score</th><th>Year</th><th>Votes</th></tr></thead>
+        <tbody id="topMoviesBody"></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Top 10 Rated Shows (min 5K votes)</div>
+      <table class="ntable">
+        <thead><tr><th>#</th><th>Title</th><th>Score</th><th>Year</th><th>Seasons</th></tr></thead>
+        <tbody id="topShowsBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="full card">
+    <div class="card-title"><span class="dot"></span>Top Movies Score Comparison</div>
+    <div class="chart-wrap" style="height:220px">
+      <canvas id="topMoviesBar"></canvas>
+    </div>
+  </div>
+
+  <div class="full card">
+    <div class="card-title"><span class="dot"></span>Top Shows Score Comparison</div>
+    <div class="chart-wrap" style="height:220px">
+      <canvas id="topShowsBar"></canvas>
+    </div>
+  </div>
+
+</div>
+
+</main>
+
+<div class="tooltip-box" id="tooltip"></div>
+
+<script>
+// ─── Raw Data ───
+const RAW = {
+  moviesByYear: [{"release_year":2000,"count":8},{"release_year":2001,"count":18},{"release_year":2002,"count":13},{"release_year":2003,"count":24},{"release_year":2004,"count":29},{"release_year":2005,"count":27},{"release_year":2006,"count":39},{"release_year":2007,"count":43},{"release_year":2008,"count":51},{"release_year":2009,"count":44},{"release_year":2010,"count":52},{"release_year":2011,"count":74},{"release_year":2012,"count":79},{"release_year":2013,"count":105},{"release_year":2014,"count":114},{"release_year":2015,"count":143},{"release_year":2016,"count":229},{"release_year":2017,"count":397},{"release_year":2018,"count":473},{"release_year":2019,"count":540},{"release_year":2020,"count":499},{"release_year":2021,"count":455},{"release_year":2022,"count":108}],
+  showsByYear:  [{"release_year":2000,"count":5},{"release_year":2001,"count":6},{"release_year":2002,"count":8},{"release_year":2003,"count":9},{"release_year":2004,"count":6},{"release_year":2005,"count":10},{"release_year":2006,"count":13},{"release_year":2007,"count":10},{"release_year":2008,"count":15},{"release_year":2009,"count":19},{"release_year":2010,"count":21},{"release_year":2011,"count":31},{"release_year":2012,"count":31},{"release_year":2013,"count":37},{"release_year":2014,"count":46},{"release_year":2015,"count":93},{"release_year":2016,"count":142},{"release_year":2017,"count":183},{"release_year":2018,"count":301},{"release_year":2019,"count":308},{"release_year":2020,"count":306},{"release_year":2021,"count":303},{"release_year":2022,"count":109}],
+  genres: [{"genre":"drama","count":2901},{"genre":"comedy","count":2269},{"genre":"thriller","count":1178},{"genre":"action","count":1053},{"genre":"romance","count":958},{"genre":"documentation","count":910},{"genre":"crime","count":891},{"genre":"animation","count":665},{"genre":"fantasy","count":631},{"genre":"family","count":622},{"genre":"scifi","count":587},{"genre":"european","count":460},{"genre":"horror","count":380},{"genre":"music","count":238},{"genre":"history","count":233}],
+  countries: [{"country":"US","count":2327},{"country":"IN","count":629},{"country":"GB","count":406},{"country":"JP","count":291},{"country":"FR","count":248},{"country":"CA","count":216},{"country":"KR","count":216},{"country":"ES","count":212},{"country":"DE","count":139},{"country":"MX","count":123},{"country":"CN","count":104},{"country":"BR","count":98},{"country":"PH","count":85},{"country":"AU","count":83},{"country":"IT","count":81}],
+  ageData: [{"age_certification":"G","type":"MOVIE","count":131},{"age_certification":"NC-17","type":"MOVIE","count":14},{"age_certification":"PG","type":"MOVIE","count":246},{"age_certification":"PG-13","type":"MOVIE","count":440},{"age_certification":"R","type":"MOVIE","count":575},{"age_certification":"TV-14","type":"SHOW","count":470},{"age_certification":"TV-G","type":"SHOW","count":76},{"age_certification":"TV-MA","type":"SHOW","count":841},{"age_certification":"TV-PG","type":"SHOW","count":186},{"age_certification":"TV-Y","type":"SHOW","count":105},{"age_certification":"TV-Y7","type":"SHOW","count":112}],
+  scoreDist: [{"score_bucket":1,"type":"MOVIE","count":4},{"score_bucket":1,"type":"SHOW","count":3},{"score_bucket":2,"type":"MOVIE","count":30},{"score_bucket":2,"type":"SHOW","count":6},{"score_bucket":3,"type":"MOVIE","count":86},{"score_bucket":3,"type":"SHOW","count":20},{"score_bucket":4,"type":"MOVIE","count":263},{"score_bucket":4,"type":"SHOW","count":50},{"score_bucket":5,"type":"MOVIE","count":831},{"score_bucket":5,"type":"SHOW","count":188},{"score_bucket":6,"type":"MOVIE","count":1213},{"score_bucket":6,"type":"SHOW","count":525},{"score_bucket":7,"type":"MOVIE","count":825},{"score_bucket":7,"type":"SHOW","count":734},{"score_bucket":8,"type":"MOVIE","count":151},{"score_bucket":8,"type":"SHOW","count":333},{"score_bucket":9,"type":"MOVIE","count":4},{"score_bucket":9,"type":"SHOW","count":17}],
+  genreAvgScore: [{"genre":"history","avg_score":7.15,"count":233},{"genre":"war","avg_score":7.09,"count":145},{"genre":"documentation","avg_score":7.04,"count":815},{"genre":"animation","avg_score":6.73,"count":618},{"genre":"sport","avg_score":6.71,"count":165},{"genre":"crime","avg_score":6.68,"count":872},{"genre":"drama","avg_score":6.66,"count":2773},{"genre":"music","avg_score":6.63,"count":223},{"genre":"western","avg_score":6.6,"count":41},{"genre":"fantasy","avg_score":6.58,"count":617},{"genre":"scifi","avg_score":6.58,"count":560},{"genre":"european","avg_score":6.54,"count":443},{"genre":"action","avg_score":6.46,"count":1023},{"genre":"romance","avg_score":6.44,"count":942},{"genre":"reality","avg_score":6.43,"count":208}],
+  genreAvgVotes: [{"genre":"western","avg_votes":102965},{"genre":"war","avg_votes":54822},{"genre":"scifi","avg_votes":48293},{"genre":"thriller","avg_votes":47123},{"genre":"horror","avg_votes":45479},{"genre":"action","avg_votes":39399},{"genre":"crime","avg_votes":35723},{"genre":"fantasy","avg_votes":32753},{"genre":"drama","avg_votes":30959},{"genre":"european","avg_votes":30804},{"genre":"history","avg_votes":28805},{"genre":"sport","avg_votes":25444}],
+  yrScore: [{"release_year":2000,"imdb_score":7.05},{"release_year":2001,"imdb_score":7.01},{"release_year":2002,"imdb_score":7.2},{"release_year":2003,"imdb_score":6.93},{"release_year":2004,"imdb_score":6.7},{"release_year":2005,"imdb_score":6.69},{"release_year":2006,"imdb_score":6.92},{"release_year":2007,"imdb_score":6.76},{"release_year":2008,"imdb_score":6.75},{"release_year":2009,"imdb_score":6.63},{"release_year":2010,"imdb_score":6.89},{"release_year":2011,"imdb_score":6.7},{"release_year":2012,"imdb_score":6.73},{"release_year":2013,"imdb_score":6.63},{"release_year":2014,"imdb_score":6.79},{"release_year":2015,"imdb_score":6.71},{"release_year":2016,"imdb_score":6.64},{"release_year":2017,"imdb_score":6.52},{"release_year":2018,"imdb_score":6.53},{"release_year":2019,"imdb_score":6.53},{"release_year":2020,"imdb_score":6.34},{"release_year":2021,"imdb_score":6.32},{"release_year":2022,"imdb_score":6.26}],
+  topMovies: [{"title":"C/o Kancharapalem","imdb_score":9.0,"imdb_votes":6562,"release_year":2018},{"title":"David Attenborough: A Life on Our Planet","imdb_score":9.0,"imdb_votes":31180,"release_year":2020},{"title":"Forrest Gump","imdb_score":8.8,"imdb_votes":1994599,"release_year":1994},{"title":"Inception","imdb_score":8.8,"imdb_votes":2268288,"release_year":2010},{"title":"Anbe Sivam","imdb_score":8.7,"imdb_votes":20595,"release_year":2003},{"title":"Bo Burnham: Inside","imdb_score":8.7,"imdb_votes":44074,"release_year":2021},{"title":"Saving Private Ryan","imdb_score":8.6,"imdb_votes":1346020,"release_year":1998},{"title":"3 Idiots","imdb_score":8.4,"imdb_votes":385782,"release_year":2009},{"title":"Louis C.K.: Hilarious","imdb_score":8.4,"imdb_votes":11973,"release_year":2010},{"title":"Black Friday","imdb_score":8.4,"imdb_votes":20611,"release_year":2004}],
+  topShows: [{"title":"Breaking Bad","imdb_score":9.5,"imdb_votes":1727694,"release_year":2008,"seasons":5},{"title":"Avatar: The Last Airbender","imdb_score":9.3,"imdb_votes":297336,"release_year":2005,"seasons":3},{"title":"Our Planet","imdb_score":9.3,"imdb_votes":41386,"release_year":2019,"seasons":1},{"title":"Kota Factory","imdb_score":9.3,"imdb_votes":66985,"release_year":2019,"seasons":2},{"title":"Reply 1988","imdb_score":9.2,"imdb_votes":6557,"release_year":2015,"seasons":1},{"title":"My Mister","imdb_score":9.2,"imdb_votes":5481,"release_year":2018,"seasons":1},{"title":"The Last Dance","imdb_score":9.1,"imdb_votes":108321,"release_year":2020,"seasons":1},{"title":"Arcane","imdb_score":9.1,"imdb_votes":175412,"release_year":2021,"seasons":1},{"title":"DEATH NOTE","imdb_score":9.0,"imdb_votes":302147,"release_year":2006,"seasons":1},{"title":"Hunter x Hunter","imdb_score":9.0,"imdb_votes":87857,"release_year":2011,"seasons":3}],
+  scatter: [{"title":"Crazy About Her","type":"MOVIE","imdb_score":6.6,"imdb_votes":5435,"release_year":2021},{"title":"Bonnie and Clyde","type":"MOVIE","imdb_score":7.7,"imdb_votes":111189,"release_year":1967},{"title":"Thunder Force","type":"MOVIE","imdb_score":4.4,"imdb_votes":40788,"release_year":2021},{"title":"Supernatural","type":"SHOW","imdb_score":8.5,"imdb_votes":428639,"release_year":2005},{"title":"Nocturnal Animals","type":"MOVIE","imdb_score":7.5,"imdb_votes":264884,"release_year":2016},{"title":"Identity","type":"MOVIE","imdb_score":7.3,"imdb_votes":240433,"release_year":2003},{"title":"Forgetting Sarah Marshall","type":"MOVIE","imdb_score":7.1,"imdb_votes":280121,"release_year":2008},{"title":"Bridgerton","type":"SHOW","imdb_score":7.3,"imdb_votes":122036,"release_year":2020},{"title":"The Ring","type":"MOVIE","imdb_score":7.1,"imdb_votes":341888,"release_year":2002},{"title":"Maniac","type":"SHOW","imdb_score":7.7,"imdb_votes":74877,"release_year":2018},{"title":"The Patriot","type":"MOVIE","imdb_score":7.2,"imdb_votes":270231,"release_year":2000},{"title":"Dumplin'","type":"MOVIE","imdb_score":6.5,"imdb_votes":33206,"release_year":2018},{"title":"The Net","type":"MOVIE","imdb_score":5.9,"imdb_votes":66127,"release_year":1995},{"title":"Yes Day","type":"MOVIE","imdb_score":5.7,"imdb_votes":23141,"release_year":2021},{"title":"Den of Thieves","type":"MOVIE","imdb_score":7.0,"imdb_votes":107701,"release_year":2018},{"title":"Dev.D","type":"MOVIE","imdb_score":7.9,"imdb_votes":30389,"release_year":2009},{"title":"Stuart Little 2","type":"MOVIE","imdb_score":5.5,"imdb_votes":53746,"release_year":2002},{"title":"I Now Pronounce You Chuck & Larry","type":"MOVIE","imdb_score":5.9,"imdb_votes":146625,"release_year":2007},{"title":"Alias Grace","type":"SHOW","imdb_score":7.7,"imdb_votes":31577,"release_year":2017},{"title":"His House","type":"MOVIE","imdb_score":6.5,"imdb_votes":38870,"release_year":2020},{"title":"Spectral","type":"MOVIE","imdb_score":6.3,"imdb_votes":58407,"release_year":2016},{"title":"Victoria & Abdul","type":"MOVIE","imdb_score":6.8,"imdb_votes":35458,"release_year":2017},{"title":"Wasp Network","type":"MOVIE","imdb_score":5.9,"imdb_votes":10136,"release_year":2019},{"title":"Inventing Anna","type":"SHOW","imdb_score":6.8,"imdb_votes":54105,"release_year":2022},{"title":"Love Happens","type":"MOVIE","imdb_score":5.6,"imdb_votes":32837,"release_year":2009},{"title":"Even the Rain","type":"MOVIE","imdb_score":7.4,"imdb_votes":13446,"release_year":2010},{"title":"Monster","type":"MOVIE","imdb_score":7.3,"imdb_votes":149218,"release_year":2003},{"title":"Hannah Gadsby: Nanette","type":"MOVIE","imdb_score":8.1,"imdb_votes":12035,"release_year":2018},{"title":"Bo Burnham: Inside","type":"MOVIE","imdb_score":8.7,"imdb_votes":44074,"release_year":2021},{"title":"Mohenjo Daro","type":"MOVIE","imdb_score":5.6,"imdb_votes":11595,"release_year":2016}]
+};
+
+// ─── Helpers ───
+const RED = '#e50914', BLUE = '#54b3d6', GREEN = '#46d369', GOLD = '#f5c518',
+      PURPLE = '#9b59b6', ORANGE = '#f39c12';
+
+const PALETTE = [RED, BLUE, GREEN, GOLD, PURPLE, ORANGE, '#1abc9c', '#e74c3c', '#3498db', '#2ecc71', '#e67e22', '#95a5a6'];
+
+const tooltipDefaults = {
+  backgroundColor: '#111',
+  borderColor: '#333',
+  borderWidth: 1,
+  titleColor: '#e5e5e5',
+  bodyColor: '#808080',
+  padding: 8
+};
+
+function baseOpts(fmtY) {
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: { ...tooltipDefaults, callbacks: { label: ctx => ' ' + (fmtY ? ctx.parsed.y?.toLocaleString() ?? ctx.parsed : ctx.parsed.y) } }
+    },
+    scales: {
+      x: { grid: { color: 'rgba(46,46,46,0.7)', drawTicks: false }, ticks: { color: '#666', font: { size: 10 } } },
+      y: { grid: { color: 'rgba(46,46,46,0.7)', drawTicks: false }, ticks: { color: '#666', font: { size: 10 } } }
+    }
+  };
+}
+
+function switchTab(id, btn) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  btn.classList.add('active');
+}
+
+function buildHBars(containerId, data, labelFn, valueFn, colors, fmtFn) {
+  const max = Math.max(...data.map(valueFn));
+  const fmtDefault = v => v.toLocaleString();
+  const fmt = fmtFn || fmtDefault;
+  document.getElementById(containerId).innerHTML = data.map((d, i) => {
+    const pct = (valueFn(d) / max * 100).toFixed(1);
+    const col = Array.isArray(colors) ? colors[i % colors.length] : (colors || RED);
+    return `<div class="hbar-row">
+      <div class="hbar-label" title="${labelFn(d)}">${labelFn(d)}</div>
+      <div class="hbar-track"><div class="hbar-fill" style="width:${pct}%;background:${col}">
+        <span class="hbar-pct">${pct}%</span></div></div>
+      <div class="hbar-val">${fmt(valueFn(d))}</div>
+    </div>`;
+  }).join('');
+}
+
+function starRating(score) {
+  const stars = Math.round(score / 2);
+  return '★'.repeat(stars) + '☆'.repeat(5 - stars);
+}
+
+// ─── CHARTS ───
+window.addEventListener('DOMContentLoaded', () => {
+
+  // ── Type donut ──
+  new Chart(document.getElementById('typeDonut'), {
+    type: 'doughnut',
+    data: { labels: ['Movies','Shows'], datasets: [{ data: [3759,2047], backgroundColor: [RED, BLUE], borderWidth: 0 }] },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '75%', plugins: { legend: { display: true, position: 'bottom', labels: { color: '#666', font:{size:11}, boxWidth:10, boxHeight:10 } }, tooltip: { ...tooltipDefaults } } }
+  });
+
+  // ── Overview year bar ──
+  const yrs2010 = RAW.moviesByYear.filter(d => d.release_year >= 2010);
+  const sh2010  = RAW.showsByYear.filter(d => d.release_year >= 2010);
+  new Chart(document.getElementById('overviewYearBar'), {
+    type: 'bar',
+    data: {
+      labels: yrs2010.map(d => d.release_year),
+      datasets: [
+        { label: 'Movies', data: yrs2010.map(d => d.count), backgroundColor: RED, borderRadius: 3, stack: 'a' },
+        { label: 'Shows',  data: sh2010.map(d => d.count),  backgroundColor: BLUE, borderRadius: 3, stack: 'a' }
+      ]
+    },
+    options: {
+      ...baseOpts(false),
+      plugins: {
+        legend: { display: true, labels: { color: '#666', font:{size:11}, boxWidth:10, boxHeight:10 } },
+        tooltip: { ...tooltipDefaults }
+      }
+    }
+  });
+
+  // ── Country bars ──
+  buildHBars('countryBars', RAW.countries.slice(0,10), d => d.country, d => d.count, PALETTE);
+
+  // ── Genre bars overview ──
+  buildHBars('genreBarsOverview', RAW.genres.slice(0,10), d => d.genre, d => d.count, RED);
+
+  // ── Score dist overview ──
+  const buckets = [1,2,3,4,5,6,7,8,9];
+  const totalDist = buckets.map(b => {
+    const m = RAW.scoreDist.find(d => d.score_bucket === b && d.type === 'MOVIE')?.count || 0;
+    const s = RAW.scoreDist.find(d => d.score_bucket === b && d.type === 'SHOW')?.count || 0;
+    return m + s;
+  });
+  new Chart(document.getElementById('scoreDistOverview'), {
+    type: 'bar',
+    data: { labels: buckets.map(b => b + '.x'), datasets: [{ data: totalDist, backgroundColor: buckets.map(b => b >= 7 ? GREEN : b >= 5 ? GOLD : RED), borderRadius: 4 }] },
+    options: { ...baseOpts(false), plugins: { legend:{display:false}, tooltip:{...tooltipDefaults} } }
+  });
+
+  // ── Yearly stacked bar ──
+  const allYrs = RAW.moviesByYear.map(d => d.release_year);
+  const showMap = {};
+  RAW.showsByYear.forEach(d => { showMap[d.release_year] = d.count; });
+  new Chart(document.getElementById('yearlyStackedBar'), {
+    type: 'bar',
+    data: {
+      labels: allYrs,
+      datasets: [
+        { label: 'Movies', data: RAW.moviesByYear.map(d => d.count), backgroundColor: RED, borderRadius: 2, stack: 'a' },
+        { label: 'Shows',  data: RAW.moviesByYear.map(d => showMap[d.release_year] || 0), backgroundColor: BLUE, borderRadius: 2, stack: 'a' }
+      ]
+    },
+    options: { ...baseOpts(false), plugins: { legend: { display:true, labels:{color:'#666',font:{size:11},boxWidth:10,boxHeight:10} }, tooltip:{...tooltipDefaults} } }
+  });
+
+  // ── Score trend ──
+  const makeLineGrad = (id, color) => {
+    const ctx = document.getElementById(id).getContext('2d');
+    const g = ctx.createLinearGradient(0,0,0,180);
+    g.addColorStop(0, color.replace(')',',0.25)').replace('rgb','rgba'));
+    g.addColorStop(1, color.replace(')',',0)').replace('rgb','rgba'));
+    return g;
+  };
+
+  ['scoreTrendLine', 'scoreTrendFull'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const ctx2 = el.getContext('2d');
+    const grad = ctx2.createLinearGradient(0,0,0,200);
+    grad.addColorStop(0,'rgba(245,197,24,0.25)');
+    grad.addColorStop(1,'rgba(245,197,24,0)');
+    new Chart(ctx2, {
+      type: 'line',
+      data: { labels: RAW.yrScore.map(d=>d.release_year), datasets: [{ data: RAW.yrScore.map(d=>d.imdb_score), borderColor:GOLD, backgroundColor:grad, borderWidth:2, pointRadius:2, fill:true, tension:0.35 }] },
+      options: { ...baseOpts(false),
+        scales: { x:{grid:{color:'rgba(46,46,46,0.7)'},ticks:{color:'#666',font:{size:10}}}, y:{grid:{color:'rgba(46,46,46,0.7)'},ticks:{color:'#666',font:{size:10}},min:5.8,max:7.8} },
+        plugins: { legend:{display:false}, tooltip:{...tooltipDefaults,callbacks:{label:ctx=>' Score: '+ctx.parsed.y}} }
+      }
+    });
+  });
+
+  // ── Runtime donut ──
+  new Chart(document.getElementById('runtimeDonut'), {
+    type: 'doughnut',
+    data: { labels: ['<60 min','60–90 min','90–120 min','>120 min'], datasets: [{ data: [342,809,1823,785], backgroundColor:[PURPLE,BLUE,GREEN,ORANGE], borderWidth:0 }] },
+    options: { responsive:true, maintainAspectRatio:false, cutout:'65%', plugins:{ legend:{display:true,position:'bottom',labels:{color:'#666',font:{size:10},boxWidth:10,boxHeight:10}}, tooltip:{...tooltipDefaults} } }
+  });
+
+  // ── Season donut ──
+  new Chart(document.getElementById('seasonDonut'), {
+    type: 'doughnut',
+    data: { labels: ['1 Season','2–3 Seasons','4–6 Seasons','7+ Seasons'], datasets: [{ data: [1187,555,232,73], backgroundColor:[RED,GOLD,GREEN,BLUE], borderWidth:0 }] },
+    options: { responsive:true, maintainAspectRatio:false, cutout:'65%', plugins:{ legend:{display:true,position:'bottom',labels:{color:'#666',font:{size:10},boxWidth:10,boxHeight:10}}, tooltip:{...tooltipDefaults} } }
+  });
+
+  // ── Genre volume bar ──
+  new Chart(document.getElementById('genreVolumeBar'), {
+    type: 'bar',
+    data: { labels: RAW.genres.map(d=>d.genre), datasets:[{ data:RAW.genres.map(d=>d.count), backgroundColor:PALETTE, borderRadius:3 }] },
+    options: { indexAxis:'y', ...baseOpts(false), scales:{ x:{grid:{color:'rgba(46,46,46,0.7)'},ticks:{color:'#666',font:{size:10}}}, y:{grid:{display:false},ticks:{color:'#808080',font:{size:10}}} }, plugins:{legend:{display:false},tooltip:{...tooltipDefaults}} }
+  });
+
+  // ── Genre score bars ──
+  buildHBars('genreScoreBars', RAW.genreAvgScore.slice(0,12), d=>d.genre, d=>d.avg_score, d => {
+    const v = d.avg_score;
+    return v >= 7 ? GREEN : v >= 6.5 ? GOLD : RED;
+  }, v => v.toFixed(2));
+
+  // ── Genre votes bar ──
+  new Chart(document.getElementById('genreVotesBar'), {
+    type: 'bar',
+    data: { labels: RAW.genreAvgVotes.map(d=>d.genre), datasets:[{ data:RAW.genreAvgVotes.map(d=>d.avg_votes), backgroundColor:PALETTE, borderRadius:4 }] },
+    options: { ...baseOpts(true), scales:{ x:{grid:{color:'rgba(46,46,46,0.7)'},ticks:{color:'#666',font:{size:9},maxRotation:30}}, y:{grid:{color:'rgba(46,46,46,0.7)'},ticks:{color:'#666',font:{size:9},callback:v=>v>=1000?(v/1000).toFixed(0)+'K':v}} }, plugins:{legend:{display:false},tooltip:{...tooltipDefaults,callbacks:{label:ctx=>' Avg Votes: '+ctx.parsed.y.toLocaleString()}}} }
+  });
+
+  // ── Score dist grouped ──
+  new Chart(document.getElementById('scoreDistGrouped'), {
+    type: 'bar',
+    data: {
+      labels: buckets.map(b=>b+'.x'),
+      datasets: [
+        { label:'Movies', data: buckets.map(b => RAW.scoreDist.find(d=>d.score_bucket===b&&d.type==='MOVIE')?.count||0), backgroundColor:RED, borderRadius:3, stack:'s' },
+        { label:'Shows',  data: buckets.map(b => RAW.scoreDist.find(d=>d.score_bucket===b&&d.type==='SHOW')?.count||0),  backgroundColor:BLUE, borderRadius:3, stack:'s' }
+      ]
+    },
+    options: { ...baseOpts(false), plugins:{ legend:{display:true,labels:{color:'#666',font:{size:11},boxWidth:10,boxHeight:10}}, tooltip:{...tooltipDefaults} } }
+  });
+
+  // ── Scatter ──
+  const scatterData = RAW.scatter.map(d => ({
+    x: d.imdb_score,
+    y: Math.log10(d.imdb_votes + 1),
+    r: Math.min(12, Math.max(3, Math.sqrt(d.imdb_votes) / 80)),
+    title: d.title,
+    type: d.type,
+    votes: d.imdb_votes
+  }));
+
+  new Chart(document.getElementById('scatterChart'), {
+    type: 'bubble',
+    data: { datasets: [{
+      data: scatterData,
+      backgroundColor: scatterData.map(d => d.type === 'MOVIE' ? 'rgba(229,9,20,0.55)' : 'rgba(84,179,214,0.55)'),
+      borderColor: scatterData.map(d => d.type === 'MOVIE' ? RED : BLUE),
+      borderWidth: 1
+    }] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend:{display:false}, tooltip:{ ...tooltipDefaults, callbacks:{
+        label: ctx => {
+          const d = scatterData[ctx.dataIndex];
+          return [`${d.title}`, `Score: ${ctx.parsed.x} | Votes: ${d.votes.toLocaleString()}`];
+        }
+      }}},
+      scales: {
+        x: { min:1, max:10, title:{display:true,text:'IMDb Score',color:'#666',font:{size:10}}, grid:{color:'rgba(46,46,46,0.7)'}, ticks:{color:'#666',font:{size:10}} },
+        y: { title:{display:true,text:'log₁₀(Votes)',color:'#666',font:{size:10}}, grid:{color:'rgba(46,46,46,0.7)'}, ticks:{color:'#666',font:{size:10},callback:v=>'10^'+v.toFixed(0)} }
+      }
+    }
+  });
+
+  // ── Age cert donuts ──
+  const movieAge = RAW.ageData.filter(d=>d.type==='MOVIE');
+  const showAge  = RAW.ageData.filter(d=>d.type==='SHOW');
+  new Chart(document.getElementById('ageMovieDonut'), {
+    type: 'doughnut',
+    data: { labels:movieAge.map(d=>d.age_certification), datasets:[{ data:movieAge.map(d=>d.count), backgroundColor:PALETTE, borderWidth:0 }] },
+    options: { responsive:true, maintainAspectRatio:false, cutout:'60%', plugins:{ legend:{display:true,position:'right',labels:{color:'#666',font:{size:11},boxWidth:10,boxHeight:10,padding:8}}, tooltip:{...tooltipDefaults} } }
+  });
+  new Chart(document.getElementById('ageShowDonut'), {
+    type: 'doughnut',
+    data: { labels:showAge.map(d=>d.age_certification), datasets:[{ data:showAge.map(d=>d.count), backgroundColor:PALETTE, borderWidth:0 }] },
+    options: { responsive:true, maintainAspectRatio:false, cutout:'60%', plugins:{ legend:{display:true,position:'right',labels:{color:'#666',font:{size:11},boxWidth:10,boxHeight:10,padding:8}}, tooltip:{...tooltipDefaults} } }
+  });
+
+  // ── Age combined bar ──
+  new Chart(document.getElementById('ageCombinedBar'), {
+    type: 'bar',
+    data: { labels: RAW.ageData.map(d=>d.age_certification), datasets:[{ data:RAW.ageData.map(d=>d.count), backgroundColor:RAW.ageData.map(d=>d.type==='MOVIE'?RED:BLUE), borderRadius:4 }] },
+    options: { ...baseOpts(false), plugins:{legend:{display:false},tooltip:{...tooltipDefaults,callbacks:{label:ctx=>{const d=RAW.ageData[ctx.dataIndex];return` ${d.type}: ${d.count}`;}}}} }
+  });
+
+  // ── Country bar ──
+  new Chart(document.getElementById('countryBar'), {
+    type: 'bar',
+    data: { labels:RAW.countries.map(d=>d.country), datasets:[{ data:RAW.countries.map(d=>d.count), backgroundColor:PALETTE, borderRadius:4 }] },
+    options: { ...baseOpts(false), plugins:{legend:{display:false},tooltip:{...tooltipDefaults,callbacks:{label:ctx=>` ${ctx.parsed.y.toLocaleString()} titles`}}} }
+  });
+
+  // ── Top movies table ──
+  document.getElementById('topMoviesBody').innerHTML = RAW.topMovies.map((d,i) => `
+    <tr>
+      <td>${i+1}</td>
+      <td title="${d.title}">${d.title.length>28?d.title.slice(0,27)+'…':d.title}</td>
+      <td><span style="color:${GOLD};font-weight:700">${d.imdb_score}</span></td>
+      <td>${d.release_year}</td>
+      <td>${d.imdb_votes.toLocaleString()}</td>
+    </tr>`).join('');
+
+  document.getElementById('topShowsBody').innerHTML = RAW.topShows.map((d,i) => `
+    <tr>
+      <td>${i+1}</td>
+      <td title="${d.title}">${d.title.length>28?d.title.slice(0,27)+'…':d.title}</td>
+      <td><span style="color:${GOLD};font-weight:700">${d.imdb_score}</span></td>
+      <td>${d.release_year}</td>
+      <td><span class="tag tag-b">${d.seasons}S</span></td>
+    </tr>`).join('');
+
+  // ── Top movies bar ──
+  new Chart(document.getElementById('topMoviesBar'), {
+    type: 'bar',
+    data: { labels: RAW.topMovies.map(d=>d.title.length>20?d.title.slice(0,19)+'…':d.title), datasets:[{ data:RAW.topMovies.map(d=>d.imdb_score), backgroundColor:RAW.topMovies.map((_,i)=>i===0?GREEN:GOLD+'aa'), borderRadius:5 }] },
+    options: { ...baseOpts(false), scales:{ x:{grid:{display:false},ticks:{color:'#666',font:{size:9},maxRotation:20}}, y:{min:8,max:9.5,grid:{color:'rgba(46,46,46,0.7)'},ticks:{color:'#666',font:{size:10}}} }, plugins:{legend:{display:false},tooltip:{...tooltipDefaults,callbacks:{label:ctx=>` IMDb: ${ctx.parsed.y}`}}} }
+  });
+
+  // ── Top shows bar ──
+  new Chart(document.getElementById('topShowsBar'), {
+    type: 'bar',
+    data: { labels: RAW.topShows.map(d=>d.title.length>20?d.title.slice(0,19)+'…':d.title), datasets:[{ data:RAW.topShows.map(d=>d.imdb_score), backgroundColor:RAW.topShows.map((_,i)=>i===0?RED:BLUE+'bb'), borderRadius:5 }] },
+    options: { ...baseOpts(false), scales:{ x:{grid:{display:false},ticks:{color:'#666',font:{size:9},maxRotation:20}}, y:{min:8.5,max:9.8,grid:{color:'rgba(46,46,46,0.7)'},ticks:{color:'#666',font:{size:10}}} }, plugins:{legend:{display:false},tooltip:{...tooltipDefaults,callbacks:{label:ctx=>` IMDb: ${ctx.parsed.y}`}}} }
+  });
+
+});
+</script>
+</body>
+</html>
